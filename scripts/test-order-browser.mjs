@@ -127,8 +127,11 @@ const mock = http.createServer(async (req, res) => {
     res.writeHead(400);
     res.end(JSON.stringify({ success: false, message: '모의 저장 오류' }));
   } else {
-    const prices = { anniversary: 20000, cookieFlight: 16000, airplaneButter: 2500, terminalCookie: 24000, lucky: 15000 };
-    res.end(JSON.stringify({ success: true, orderId: `mock-${requests.length}`, totalPrice: (prices[payload.source] || 0) * (payload.quantity || 0), pricingPending: payload.source === 'cookieCrew' }));
+    const prices = { anniversary: 20000, cookieFlight: 16000, airplaneButter: 2500, terminalCookie: 24000, lucky: 15000, cookieCrew: 8500 };
+    const quantity = payload.source === 'cookieCrew'
+      ? Object.values(payload.crewQuantities).reduce((total, count) => total + count, 0)
+      : payload.quantity || 0;
+    res.end(JSON.stringify({ success: true, orderId: `mock-${requests.length}`, totalPrice: (prices[payload.source] || 0) * quantity, pricingPending: false }));
   }
 });
 await new Promise(resolve => mock.listen(0, '127.0.0.1', resolve));
@@ -183,7 +186,7 @@ try {
   // Use the real browser scripts and the real main API adapter, backed by a
   // loopback mock. Sharing and Kakao navigation are local test adapters only.
   await setViewport(cdp, 390);
-  for (const [slug, source, unitPrice] of [['cookie-flight', 'cookieFlight', 16000], ['airplane-butter-cookie', 'airplaneButter', 2500], ['terminal-cookie', 'terminalCookie', 24000], ['cookie-crew', 'cookieCrew', 0]]) {
+  for (const [slug, source, unitPrice] of [['cookie-flight', 'cookieFlight', 16000], ['airplane-butter-cookie', 'airplaneButter', 2500], ['terminal-cookie', 'terminalCookie', 24000], ['cookie-crew', 'cookieCrew', 8500]]) {
     await navigate(cdp, `${base}/order/${slug}`);
     await evaluate(cdp, `() => {
       window.__kakaoVisits = 0;
@@ -194,11 +197,18 @@ try {
     if (source === 'cookieCrew') {
       await evaluate(cdp, `() => { document.querySelector('[data-next]').click(); return true; }`);
       assert.equal(await evaluate(cdp, `() => document.querySelector('#nm-order-selection-error').hidden`), false, 'crew minimum quantity must be enforced');
-      await evaluate(cdp, `() => { for (let i=0; i<12; i++) document.querySelector('[data-crew="captain"][data-delta="1"]').click(); return true; }`);
+      assert.deepEqual(await evaluate(cdp, `() => [...document.querySelectorAll('.nm-order-crew-row .nm-order-quantity-name small')].map(price => price.textContent)`), Array(4).fill('8,500원'));
+      await evaluate(cdp, `() => {
+        for (const button of document.querySelectorAll('[data-crew][data-delta="1"]')) {
+          for (let i = 0; i < 3; i++) button.click();
+        }
+        return true;
+      }`);
     } else {
       await evaluate(cdp, `() => { document.querySelector('[data-delta="1"]').click(); return true; }`);
-      assert.equal(await evaluate(cdp, `() => document.querySelector('#nm-order-selection-total').textContent.trim()`), `${(unitPrice * 2).toLocaleString('ko-KR')}원`);
     }
+    const total = unitPrice * (source === 'cookieCrew' ? 12 : 2);
+    assert.equal(await evaluate(cdp, `() => document.querySelector('#nm-order-selection-total').textContent.trim()`), `${total.toLocaleString('ko-KR')}원`);
     await evaluate(cdp, `() => { document.querySelector('[data-next]').click(); document.querySelector('#nm-floating-next').click(); return true; }`);
     assert.equal(await evaluate(cdp, `() => document.querySelector('#nm-customerName').getAttribute('aria-invalid')`), 'true');
     await evaluate(cdp, `() => {
@@ -209,6 +219,11 @@ try {
       document.querySelector('#nm-floating-next').click(); return true;
     }`);
     assert.equal(await evaluate(cdp, `() => document.querySelector('[data-order-step="3"]').hidden`), false);
+    if (source === 'cookieCrew') {
+      const preview = await evaluate(cdp, `() => document.getElementById('nm-order-quote-preview').textContent`);
+      assert.match(preview, /102,000원/);
+      assert.doesNotMatch(preview, /상담 후 안내/);
+    }
     const count = requests.length;
     failSave = true;
     await evaluate(cdp, `() => { document.getElementById('nm-order-submit').click(); return true; }`);
@@ -220,6 +235,10 @@ try {
     await waitFor(cdp, `() => window.__kakaoVisits === 1`, `${slug}: expected local saved confirmation`);
     assert.equal(requests.length, count + 2, 'failure and explicit retry should each issue one request');
     assert.equal(requests.at(-1).source, source);
+    if (source === 'cookieCrew') {
+      assert.deepEqual(requests.at(-1).crewQuantities, { captain: 3, blue: 3, orange: 3, green: 3 });
+      assert.equal(requests.at(-1).pricingPending, undefined);
+    }
     assert.equal(requests.at(-1).customerName, '로컬 검증');
     assert.equal(await evaluate(cdp, `() => document.getElementById('nm-order-confirmation-status').hidden`), false);
     await evaluate(cdp, `() => { document.getElementById('nm-order-submit').click(); return true; }`);

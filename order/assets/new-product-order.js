@@ -43,7 +43,7 @@
       quoteOptions: { unitLabel: '개', individuallyWrapped: true },
     },
     cookieCrew: {
-      name: '쿠키크루', unit: '개', pricingPending: true, minimumQuantity: 12,
+      name: '쿠키크루', unit: '개', unitPrice: 8500, minimumQuantity: 12,
       image: '/order/assets/public/cookie-crew-assets/cookie-crew-hero-main.webp',
       imageAlt: '쿠키크루 캐릭터 쿠키',
       tagline: '마음에 드는 쿠키크루를 종류별로 골라주세요.',
@@ -103,7 +103,7 @@
     ? `<div class="nm-order-crew-list">${product.crew.map(([key, label, image]) => `
         <div class="nm-order-quantity nm-order-crew-row">
           <img src="${image}" alt="${label}" width="76" height="76" loading="lazy" decoding="async">
-          <strong class="nm-order-quantity-name">${label}</strong>
+          <strong class="nm-order-quantity-name">${label}<br><small>${won(product.unitPrice)}</small></strong>
           ${counter(key, label, 0)}
         </div>`).join('')}</div>`
     : `<div class="nm-order-quantity nm-order-main-quantity">
@@ -412,7 +412,7 @@
       source,
       ...customerValues(),
       ...(product.customization ? customizationValues() : {}),
-      ...(product.crew ? { crewQuantities: { ...state.crewQuantities }, pricingPending: true } : { quantity: state.quantity }),
+      ...(product.crew ? { crewQuantities: { ...state.crewQuantities } } : { quantity: state.quantity }),
     };
   }
   function quoteDataFromItems(items, customer, pricingPending, totalPrice) {
@@ -441,7 +441,7 @@
   }
   function draftQuoteData() {
     const items = product.crew
-      ? product.crew.filter(([key]) => state.crewQuantities[key] > 0).map(([key, name]) => ({ name, quantity: state.crewQuantities[key], price: 0, options: { unitLabel: '개' } }))
+      ? product.crew.filter(([key]) => state.crewQuantities[key] > 0).map(([key, name]) => ({ name, quantity: state.crewQuantities[key], price: product.unitPrice, options: { unitLabel: '개' } }))
       : [{ name: product.customization ? `축하쿠키 2구 세트 · ${state.designType}형` : product.quoteName || product.name, quantity: state.quantity, price: product.unitPrice, options: { ...product.quoteOptions, ...(product.customization ? customizationValues() : {}) } }];
     return quoteDataFromItems(items, customerValues(), !!product.pricingPending, product.pricingPending ? 0 : selectedQuantity() * product.unitPrice);
   }

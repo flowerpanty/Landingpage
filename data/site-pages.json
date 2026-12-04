@@ -260,7 +260,8 @@
       "badge": "COOKIE CREW",
       "homeCard": {
         "englishName": "COOKIE CREW",
-        "tags": ["쿠키 + 마그넷", "캐릭터 선물"]
+        "tags": ["쿠키 + 마그넷", "캐릭터 선물"],
+        "orderInfo": "1개 8,500원 · 최소 12개"
       },
       "updatedAt": "2026-09-22"
     }
