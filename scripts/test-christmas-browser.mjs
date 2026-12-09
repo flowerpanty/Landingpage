@@ -89,6 +89,7 @@ try {
     if (url.origin !== base) return route.abort();
     if (url.pathname === '/api/christmas-order-status' && mode !== 'disabled') {
       if (mode === 'status-fail') return route.abort();
+      if (mode === 'closed') return route.fulfill({ json: { source: 'christmasBrookie', enabled: false, closed: true, minimumDeliveryDate: '2026-12-10', catalogVersion: catalog.version } });
       return route.fulfill({ json: { source: 'christmasBrookie', enabled: true, minimumDeliveryDate: '2026-12-01', unavailableDates: [], message: '주문 요청을 저장한 뒤 카카오톡 상담으로 최종 주문을 확정합니다.', catalogVersion: catalog.version } });
     }
     if (url.pathname === '/api/landing-orders') {
@@ -681,6 +682,19 @@ try {
   }
   mode = 'status-fail'; await page.goto(base + '/christmas/');
   await page.waitForFunction(() => document.querySelector('#xmas-availability').textContent.includes('확인하지 못했어요'));
+  mode = 'closed';
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${base}/christmas/?closed-viewport=${width}#christmas-order-paths`);
+    await page.locator('#xmas-closure-notice').waitFor();
+    assert.match(await page.locator('#xmas-closure-notice').textContent(), /주문이 모두 마감/);
+    assert.equal(await page.locator(':is(.xmas-order-path-grid, .xmas-sticky, .xmas-counter, #order-details):visible').count(), 0);
+    const before = requests.length;
+    await page.locator('#xmas-order-form').evaluate(form => form.requestSubmit());
+    await page.locator('[data-gallery]').first().click();
+    await page.locator('#xmas-gallery[open]').waitFor();
+    assert.equal(requests.length, before, 'closed orders never submit and the gallery still opens');
+  }
   assert.ok(requestedUrls.every(url => !url.includes('LOCAL MOCK') && !url.includes('010-0000-0000')));
   assert.deepEqual(errors, []); assert.deepEqual(missing, []);
   const videoEvidence = await checkProductVideo({ browser, base, fonts, artifactDir });

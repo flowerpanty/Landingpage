@@ -212,6 +212,9 @@ a.xmas-order-path:hover h3, .xmas-naver-order-links a:hover { text-decoration: u
 .xmas-review-details dt { color: var(--muted); }
 .xmas-review-details dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .xmas-notice { padding: 14px 16px; margin-block: 20px 0; border-left: 3px solid var(--orange); background: #fff5d6; color: var(--ink); font-size: 13px; line-height: 1.65; }
+.xmas-orders-closed :is(.xmas-order-path-grid, #xmas-order-path-note, .xmas-steps, .xmas-step-toolbar, #xmas-opening-message, .xmas-order-summary, .xmas-sticky, .xmas-counter, .xmas-line-total, .xmas-product-consult) { display: none; }
+.xmas-orders-closed .xmas-order-layout { display: block; }
+#xmas-closure-notice strong { font-size: 18px; }
 .xmas-consent { min-height: 44px; display: flex; gap: 12px; align-items: start; font-size: 13px; padding-block: 16px; cursor: pointer; }
 .xmas-consent input { width: 21px; height: 21px; margin: 0; accent-color: var(--ink); flex-shrink: 0; }
 .xmas-consult-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }

@@ -18,7 +18,7 @@
     quantities: new Map(catalog.products.map(product => [product.sku, 0])),
     invalid: new Set(),
     customer: Object.fromEntries(Object.entries(fields).map(([key, id]) => [key, byId(id).value])),
-    method: 'pickup', consent: false, enabled: false, busy: false,
+    method: 'pickup', consent: false, enabled: false, closed: false, busy: false,
     saved: false,
     minimumDate: '2026-12-01', unavailableDates: [], gallery: null
   };
@@ -112,6 +112,9 @@
     return window.NMOrderConfirmation.ctaLabel(false);
   }
   function render() {
+    document.body.classList.toggle('xmas-orders-closed', state.closed);
+    byId('xmas-closure-notice').hidden = !state.closed;
+    if (state.closed) state.step = 1;
     const { items, total, count } = selection();
     const ready = selectionValid();
     document.querySelectorAll('[data-order-step]').forEach(panel => { panel.hidden = Number(panel.dataset.orderStep) !== state.step; });
@@ -148,12 +151,12 @@
     byId('xmas-consent-row').hidden = false;
     byId('xmas-address-field').hidden = state.method !== 'quick';
     byId('xmas-address').required = state.method === 'quick';
-    form.querySelectorAll('input, textarea, select, [data-edit-step]').forEach(node => { node.disabled = state.busy; });
+    form.querySelectorAll('input, textarea, select, [data-edit-step]').forEach(node => { node.disabled = state.busy || state.closed; });
     for (const card of cards) {
       const quantity = state.quantities.get(card.dataset.sku);
       card.classList.toggle('is-selected', quantity > 0);
-      card.querySelector('[data-delta="-1"]').disabled = state.busy || quantity === 0;
-      card.querySelector('[data-delta="1"]').disabled = state.busy;
+      card.querySelector('[data-delta="-1"]').disabled = state.busy || state.closed || quantity === 0;
+      card.querySelector('[data-delta="1"]').disabled = state.busy || state.closed;
       card.querySelector('[data-gallery]').disabled = false;
       card.querySelector('[data-line-total]').textContent = won(products.get(card.dataset.sku).price * quantity);
     }
@@ -205,7 +208,7 @@
     if (target > 1 && next === 1 && state.invalid.size) cards.find(card => state.invalid.has(card.dataset.sku))?.querySelector('input').focus();
   }
   function advance() {
-    if (state.busy || !selectionValid()) return;
+    if (state.busy || state.closed || !selectionValid()) return;
     if (state.step === 3) { form.requestSubmit(); return; }
     if (state.step === 2 && !validateCustomer()) return;
     goStep(state.step + 1);
@@ -435,7 +438,9 @@
     try {
       const response = await fetch('/api/christmas-order-status', { cache: 'no-store', signal: controller.signal });
       const status = await response.json();
-      state.enabled = response.ok && status.source === 'christmasBrookie' && status.enabled === true && status.catalogVersion === catalog.version;
+      const currentStatus = response.ok && status.source === 'christmasBrookie' && status.catalogVersion === catalog.version;
+      if (currentStatus) state.closed = status.closed === true;
+      state.enabled = currentStatus && !state.closed && status.enabled === true;
       state.minimumDate = /^\d{4}-\d{2}-\d{2}$/.test(status.minimumDeliveryDate) && status.minimumDeliveryDate >= '2026-12-01' ? status.minimumDeliveryDate : '2026-12-01';
       state.unavailableDates = Array.isArray(status.unavailableDates) ? status.unavailableDates : [];
       byId('xmas-date').min = state.minimumDate;
@@ -443,7 +448,7 @@
       byId('xmas-opening-message').textContent = byId('xmas-availability').textContent;
     } catch {
       state.enabled = false;
-      byId('xmas-availability').textContent = '접수 가능 여부를 확인하지 못했어요. 잠시 후 다시 시도해주세요. 수령 희망일은 2026년 12월 1일부터 선택 가능합니다.';
+      byId('xmas-availability').textContent = '접수 가능 여부를 확인하지 못했어요. 잠시 후 다시 시도해주세요.';
       byId('xmas-opening-message').textContent = byId('xmas-availability').textContent;
     } finally { clearTimeout(timer); render(); }
   }
