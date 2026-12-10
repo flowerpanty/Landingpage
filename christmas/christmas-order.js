@@ -20,7 +20,7 @@
     customer: Object.fromEntries(Object.entries(fields).map(([key, id]) => [key, byId(id).value])),
     method: 'pickup', consent: false, enabled: false, closed: false, busy: false,
     saved: false,
-    minimumDate: '2026-12-01', unavailableDates: [], gallery: null
+    minimumDate: '2026-12-01', availableDates: null, unavailableDates: [], gallery: null
   };
   let galleryOpener, galleryClosing = false;
   const error = (id, message) => {
@@ -44,8 +44,9 @@
   function validationErrors() {
     const info = customer();
     const date = /^\d{4}-\d{2}-\d{2}$/.test(info.deliveryDate) ? new Date(`${info.deliveryDate}T00:00:00Z`) : null;
+    const available = state.availableDates === null || state.availableDates.includes(info.deliveryDate);
     return [
-      ['xmas-date', !!date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === info.deliveryDate && info.deliveryDate >= state.minimumDate && !state.unavailableDates.includes(info.deliveryDate), '수령 희망 날짜를 입력해 주세요.'],
+      ['xmas-date', !!date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === info.deliveryDate && info.deliveryDate >= state.minimumDate && available && !state.unavailableDates.includes(info.deliveryDate), '수령 가능한 날짜를 선택해 주세요.'],
       ['xmas-time', pickupTimes.includes(info.pickupTime), '수령 희망 시간을 입력해 주세요.'],
       ['xmas-name', !!info.customerName && info.customerName.length <= 80, '주문자 이름을 입력해 주세요.'],
       ['xmas-phone', /^010[-\s]?\d{4}[-\s]?\d{4}$/.test(info.customerPhone), '010으로 시작하는 휴대전화 번호를 입력해 주세요.'],
@@ -442,8 +443,10 @@
       if (currentStatus) state.closed = status.closed === true;
       state.enabled = currentStatus && !state.closed && status.enabled === true;
       state.minimumDate = /^\d{4}-\d{2}-\d{2}$/.test(status.minimumDeliveryDate) && status.minimumDeliveryDate >= '2026-12-01' ? status.minimumDeliveryDate : '2026-12-01';
+      if (currentStatus) state.availableDates = Array.isArray(status.availableDates) ? status.availableDates : null;
       state.unavailableDates = Array.isArray(status.unavailableDates) ? status.unavailableDates : [];
       byId('xmas-date').min = state.minimumDate;
+      byId('xmas-date').max = state.availableDates?.at(-1) || '';
       byId('xmas-availability').textContent = status.message || (state.enabled ? '지금 홈페이지에서 주문을 접수할 수 있어요.' : '카카오톡에서 주문을 상담해 주세요.');
       byId('xmas-opening-message').textContent = byId('xmas-availability').textContent;
     } catch {

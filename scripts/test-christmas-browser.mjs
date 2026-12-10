@@ -90,6 +90,7 @@ try {
     if (url.pathname === '/api/christmas-order-status' && mode !== 'disabled') {
       if (mode === 'status-fail') return route.abort();
       if (mode === 'closed') return route.fulfill({ json: { source: 'christmasBrookie', enabled: false, closed: true, minimumDeliveryDate: '2026-12-10', catalogVersion: catalog.version } });
+      if (mode === 'reopened') return route.fulfill({ json: { source: 'christmasBrookie', enabled: true, closed: false, minimumDeliveryDate: '2026-12-17', availableDates: ['2026-12-17', '2026-12-18', '2026-12-19'], catalogVersion: catalog.version } });
       return route.fulfill({ json: { source: 'christmasBrookie', enabled: true, minimumDeliveryDate: '2026-12-01', unavailableDates: [], message: '주문 요청을 저장한 뒤 카카오톡 상담으로 최종 주문을 확정합니다.', catalogVersion: catalog.version } });
     }
     if (url.pathname === '/api/landing-orders') {
@@ -696,6 +697,18 @@ try {
     assert.equal(requests.length, before, 'closed orders never submit and the gallery still opens');
   }
   assert.ok(requestedUrls.every(url => !url.includes('LOCAL MOCK') && !url.includes('010-0000-0000')));
+  mode = 'reopened';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + '/christmas/?receipt-window');
+  await page.waitForFunction(() => document.querySelector('#xmas-date').max === '2026-12-19');
+  await qty(0, '1');
+  await focusHeading(1); await next(); await step(2);
+  assert.equal(await page.locator('#xmas-date').getAttribute('min'), '2026-12-17');
+  await fillCustomer(); // The normal fixture uses December 20, outside this window.
+  await next();
+  assert.ok(await page.locator('#xmas-date-error').isVisible());
+  await page.locator('#xmas-date').fill('2026-12-17');
+  await focusHeading(2); await next(); await step(3);
   assert.deepEqual(errors, []); assert.deepEqual(missing, []);
   const videoEvidence = await checkProductVideo({ browser, base, fonts, artifactDir });
   const setVideoEvidence = await checkProductVideo({ browser, base, fonts, artifactDir, sku: 'christmas-brookie-set', durationRange: [2, 2.2] });
