@@ -190,12 +190,23 @@ a.xmas-order-path:hover h3, .xmas-naver-order-links a:hover { text-decoration: u
 .xmas-summary-note { text-align: center; font-size: 10px; color: var(--muted); }
 .xmas-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 22px; }
 .xmas-full { grid-column: 1 / -1; }
-.xmas-fields > label { display: flex; flex-wrap: wrap; align-content: start; gap: 7px; font-size: 13px; font-weight: 700; min-width: 0; }
+.xmas-fields > label, .xmas-date-field > label:not([hidden]) { display: flex; flex-wrap: wrap; align-content: start; gap: 7px; font-size: 13px; font-weight: 700; min-width: 0; }
 .xmas-fields label > span, legend > span { color: var(--muted); font-weight: 400; font-size: 11px; }
 .xmas-fields input:not([type=radio]), .xmas-fields textarea, .xmas-fields select { width: 100%; flex-basis: 100%; min-width: 0; min-height: 48px; padding: 11px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: var(--ink); font-size: 16px; appearance: none; scroll-margin-block: 24px; }
 .xmas-fields textarea { resize: vertical; }
 .xmas-fields fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
 .xmas-fields legend { margin-bottom: 10px; font-size: 13px; font-weight: 700; }
+.xmas-date-field { min-width: 0; }
+.xmas-calendar { padding: clamp(8px, 2.5vw, 16px); border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.xmas-calendar strong { font-size: 15px; }
+.xmas-calendar strong span { color: var(--muted); font-size: 11px; font-weight: 400; }
+.xmas-calendar p { margin: 4px 0 10px; color: var(--muted); font-size: 12px; }
+.xmas-calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.xmas-calendar-weekday { color: var(--muted); font-size: 12px; }
+.xmas-calendar-day { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--yellow); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; line-height: 1; cursor: pointer; }
+.xmas-calendar-day.is-unavailable { background: var(--cream); color: var(--muted); opacity: 1; cursor: default; }
+.xmas-calendar-day.is-unavailable span { color: #9c2025; }
+.xmas-calendar-day[aria-pressed=true] { border-color: var(--ink); background: var(--ink); color: var(--yellow); }
 .xmas-methods { display: flex; gap: 12px; }
 .xmas-methods label { display: grid; grid-template-columns: 20px 1fr; column-gap: 10px; align-items: center; flex: 1; padding: 12px; min-height: 74px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); font-size: 13px; cursor: pointer; }
 .xmas-methods small { grid-column: 2; color: var(--muted); font-size: 11px; line-height: 1.6; }

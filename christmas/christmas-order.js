@@ -4,6 +4,9 @@
   const products = new Map(catalog.products.map(product => [product.sku, product]));
   const byId = id => document.getElementById(id);
   const form = byId('xmas-order-form');
+  const dateInput = byId('xmas-date');
+  const calendar = byId('xmas-calendar');
+  const calendarMonth = dateInput.min.slice(0, 7);
   const cards = [...document.querySelectorAll('.xmas-product[data-sku]')];
   const dialog = byId('xmas-gallery');
   const won = value => `${value.toLocaleString('ko-KR')}원`;
@@ -38,15 +41,68 @@
     };
   }
   const selectionValid = () => selection().count > 0 && state.invalid.size === 0;
+  function isAvailableDate(date) {
+    return date >= state.minimumDate && !state.unavailableDates.includes(date) &&
+      (state.availableDates === null || state.availableDates.includes(date));
+  }
+  function buildCalendar() {
+    const container = byId('xmas-calendar-days');
+    for (const weekday of ['일', '월', '화', '수', '목', '금', '토']) {
+      const heading = document.createElement('span');
+      heading.className = 'xmas-calendar-weekday';
+      heading.setAttribute('aria-hidden', 'true');
+      heading.textContent = weekday;
+      container.append(heading);
+    }
+    const first = new Date(`${calendarMonth}-01T00:00:00Z`);
+    const last = new Date(first);
+    last.setUTCMonth(last.getUTCMonth() + 1, 0);
+    const days = [];
+    for (let day = 1; day <= last.getUTCDate(); day++) {
+      const button = document.createElement('button');
+      const mark = document.createElement('span');
+      const date = `${calendarMonth}-${String(day).padStart(2, '0')}`;
+      button.type = 'button';
+      button.className = 'xmas-calendar-day';
+      button.dataset.date = date;
+      if (day === 1) button.style.gridColumnStart = first.getUTCDay() + 1;
+      mark.textContent = '×';
+      mark.setAttribute('aria-hidden', 'true');
+      button.append(String(day), mark);
+      button.addEventListener('click', () => {
+        dateInput.value = date;
+        dateInput.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      container.append(button);
+      days.push({ day, date, button, mark });
+    }
+    return days;
+  }
+  const calendarDays = buildCalendar();
+  function renderCalendar() {
+    const show = state.availableDates !== null;
+    calendar.hidden = !show;
+    byId('xmas-date-label').hidden = show;
+    byId('xmas-date-field').classList.toggle('xmas-full', show);
+    if (!show) return;
+    for (const { day, date, button, mark } of calendarDays) {
+      const available = !state.closed && isAvailableDate(date);
+      button.disabled = !available || state.busy;
+      button.classList.toggle('is-unavailable', !available);
+      button.setAttribute('aria-label', `12월 ${day}일${available ? '' : ', 선택 불가'}`);
+      if (available) button.setAttribute('aria-pressed', String(state.customer.deliveryDate === date));
+      else button.removeAttribute('aria-pressed');
+      mark.hidden = available;
+    }
+  }
   function customer() {
     return { ...Object.fromEntries(Object.entries(state.customer).map(([key, value]) => [key, value.trim()])), deliveryMethod: state.method };
   }
   function validationErrors() {
     const info = customer();
     const date = /^\d{4}-\d{2}-\d{2}$/.test(info.deliveryDate) ? new Date(`${info.deliveryDate}T00:00:00Z`) : null;
-    const available = state.availableDates === null || state.availableDates.includes(info.deliveryDate);
     return [
-      ['xmas-date', !!date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === info.deliveryDate && info.deliveryDate >= state.minimumDate && available && !state.unavailableDates.includes(info.deliveryDate), '수령 가능한 날짜를 선택해 주세요.'],
+      ['xmas-date', !!date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === info.deliveryDate && isAvailableDate(info.deliveryDate), '수령 가능한 날짜를 선택해 주세요.'],
       ['xmas-time', pickupTimes.includes(info.pickupTime), '수령 희망 시간을 입력해 주세요.'],
       ['xmas-name', !!info.customerName && info.customerName.length <= 80, '주문자 이름을 입력해 주세요.'],
       ['xmas-phone', /^010[-\s]?\d{4}[-\s]?\d{4}$/.test(info.customerPhone), '010으로 시작하는 휴대전화 번호를 입력해 주세요.'],
@@ -58,8 +114,9 @@
     let first;
     for (const [id, valid, message] of validationErrors()) {
       error(`${id}-error`, valid ? '' : message);
-      byId(id).toggleAttribute('aria-invalid', !valid);
-      if (!valid) { byId(id).setAttribute('aria-invalid', 'true'); first ||= byId(id); }
+      const field = id === 'xmas-date' && !calendar.hidden ? calendar : byId(id);
+      if (valid) field.removeAttribute('aria-invalid');
+      else { field.setAttribute('aria-invalid', 'true'); first ||= field; }
     }
     first?.focus();
     return !first;
@@ -113,6 +170,7 @@
     return window.NMOrderConfirmation.ctaLabel(false);
   }
   function render() {
+    renderCalendar();
     document.body.classList.toggle('xmas-orders-closed', state.closed);
     byId('xmas-closure-notice').hidden = !state.closed;
     if (state.closed) state.step = 1;
@@ -221,6 +279,7 @@
   for (const [key, id] of Object.entries(fields)) byId(id).addEventListener('input', event => {
     state.customer[key] = event.target.value;
     byId(id).removeAttribute('aria-invalid');
+    if (key === 'deliveryDate') calendar.removeAttribute('aria-invalid');
     if (byId(`${id}-error`)) error(`${id}-error`, '');
     invalidate(); render();
   });
